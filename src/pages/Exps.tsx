@@ -7,7 +7,7 @@ import { SearchBox, TradePicker, expMatches } from "@/components/pickers";
 import { EXP_DOCS, useAllExps, useTrades } from "@/lib/api";
 import { money, moneyShort, fmtDate } from "@/lib/format";
 import { collectionState, expNumber, isShipped, typeLabel } from "@/lib/expFields";
-import { Button, Chip, Empty, Kpi, KpiGrid, LoadingRows, Menu, PageHeader, Panel, Segments, cn } from "@/components/ui";
+import { Button, Chip, Empty, Kpi, KpiGrid, LoadingRows, Menu, PageHeader, Panel, Segments } from "@/components/ui";
 
 type Filter = "all" | "advance" | "regular" | "open" | "closed" | "docs_pending" | "uncollected" | "amount_pending";
 const PAGE = 200;
@@ -25,7 +25,6 @@ export default function Exps() {
   const [q, setQ] = useState("");
   const [addOpen, setAddOpen] = useState(false);
   const [bulk, setBulk] = useState<BulkMode | null>(null);
-  const [selected, setSelected] = useState<string[]>([]);
   const [limit, setLimit] = useState(PAGE);
   const { data, isLoading } = useAllExps();
   const { data: trades } = useTrades();
@@ -44,10 +43,6 @@ export default function Exps() {
   const count = (f: Filter) => inTrade.filter(match[f]).length;
   const shown = inTrade.filter((e) => match[filter](e) && expMatches(e, q));
   const total = (arr: typeof rows) => arr.reduce((s, e) => s + Number(e.amount), 0);
-  const sel = new Set(selected);
-  const selRows = rows.filter((e) => sel.has(e.id));
-  const allShownOn = shown.length > 0 && shown.every((e) => sel.has(e.id));
-  const toggleShown = () => setSelected(allShownOn ? selected.filter((id) => !shown.some((e) => e.id === id)) : [...new Set([...selected, ...shown.map((e) => e.id)])]);
 
   return (
     <>
@@ -99,14 +94,6 @@ export default function Exps() {
           </div>
           {tradeFilter && <Button size="sm" variant="ghost" onClick={() => setParam("trade", "")}><X /> All trades</Button>}
         </div>
-        {selected.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-line bg-raised/60 px-4 py-2.5 text-[0.8125rem]">
-            <span className="font-medium">{selected.length} selected</span>
-            <span className="num text-mut">{money(total(selRows))}</span>
-            <span className="flex-1" />
-            <Button size="sm" variant="ghost" onClick={() => setSelected([])}><X /> Clear</Button>
-          </div>
-        )}
         {isLoading ? <LoadingRows /> : shown.length === 0 ? (
           <Empty icon={<FileStack />} title={rows.length ? "Nothing matches" : "No EXPs yet"} body={rows.length ? "Change the filter or search." : "Add an EXP or import a file. The trade must be approved with a signed contract."} />
         ) : (
@@ -114,19 +101,14 @@ export default function Exps() {
             <table className="tbl min-w-[78rem]">
               <thead>
                 <tr>
-                  <th className="w-10"><input type="checkbox" aria-label="Select all shown" checked={allShownOn} onChange={toggleShown} /></th>
                   {["EXP", "EXP number", "Type", "Trade", "Buyer", "Ship date", "Amount Inv", "Fields", "Documents", "Collection", "Status"].map((h) => <th key={h}>{h}</th>)}
                 </tr>
               </thead>
               <tbody>
                 {shown.slice(0, limit).map((e) => {
-                  const on = sel.has(e.id);
                   const missing = e.fields_missing ?? 0;
                   return (
-                    <tr key={e.id} className={cn("cursor-pointer", on && "bg-raised/70")} onClick={() => navigate(`/exps/${e.id}`)}>
-                      <td onClick={(ev) => ev.stopPropagation()}>
-                        <input type="checkbox" aria-label={`Select ${e.code}`} checked={on} onChange={(ev) => setSelected(ev.target.checked ? [...selected, e.id] : selected.filter((x) => x !== e.id))} />
-                      </td>
+                    <tr key={e.id} className="cursor-pointer" onClick={() => navigate(`/exps/${e.id}`)}>
                       <td className="code-id font-medium">{e.code}</td>
                       <td className="code-id">{expNumber(e) || <span className="text-mut">Not set</span>}</td>
                       <td>{typeLabel(e.type)}</td>
